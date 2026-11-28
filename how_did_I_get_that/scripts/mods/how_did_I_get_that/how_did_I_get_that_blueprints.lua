@@ -7,10 +7,7 @@ local Settings = mod:io_dofile("how_did_I_get_that/scripts/mods/how_did_I_get_th
 local grid_settings = Settings.grid
 local list_settings = Settings.list_item
 local sub_list_settings = Settings.sub_list_item
-local grid_margin = grid_settings.grid_margin
 local grid_size = grid_settings.grid_size
-local grid_mask_size = grid_settings.grid_mask_size
-local item_size = list_settings.item_size
 
 local function _format_progress(progress, goal)
 	local params = {}
@@ -22,16 +19,20 @@ local function _format_progress(progress, goal)
 end
 
 local function _format_stat_conditions(definition)
-	local stats = definition.stats
+	local stats = definition and definition.stats
+
 	if not stats then
 		return ""
 	end
 
 	local stats_sorting = definition.stats_sorting
-	local player = Managers.player:local_player_safe(1)
+	local player_manager = Managers.player
+	local player = player_manager and player_manager:local_player_safe(1)
 	local player_id = player and (player.remote and player.stat_id or player:local_player_id())
+	local stats_manager = player_id and Managers.stats
 	local lines = {}
 	local stat_names = stats_sorting or table.keys(stats)
+
 	if not stats_sorting then
 		table.sort(stat_names)
 	end
@@ -39,53 +40,65 @@ local function _format_stat_conditions(definition)
 	for i = 1, #stat_names do
 		local stat_name = stat_names[i]
 		local stat_settings = stats[stat_name]
-		local target = stat_settings.target
-		local stat_def = StatDefinitions[stat_name]
-		local loc_name = stat_def and stat_def.stat_name or stat_name
-		local display_name = Localize(loc_name)
+		local target = stat_settings and stat_settings.target
 
-		local value = player_id and math.min(Managers.stats:read_user_stat(player_id, stat_name), target) or 0
-		local is_complete = value >= target
+		if target then
+			local stat_def = StatDefinitions[stat_name]
+			local loc_name = stat_def and stat_def.stat_name or stat_name
+			local display_name = Localize(loc_name)
+			local current = stats_manager and stats_manager:read_user_stat(player_id, stat_name)
+			local value = current and math.min(current, target) or 0
+			local is_complete = value >= target
 
-		if is_complete then
-			lines[#lines + 1] = "{#color(113, 126, 103)}"
-				.. display_name
-				.. "{#reset()} ({#color(246, 223, 182)}"
-				.. value
-				.. "{#reset()}/{#color(246, 223, 182)}"
-				.. target
-				.. "{#reset()})"
-		else
-			lines[#lines + 1] = "{#color(113, 126, 103)}"
-				.. display_name
-				.. "{#reset()} ("
-				.. value
-				.. "/{#color(246, 223, 182)}"
-				.. target
-				.. "{#reset()})"
+			if is_complete then
+				lines[#lines + 1] = "{#color(113, 126, 103)}"
+					.. display_name
+					.. "{#reset()} ({#color(246, 223, 182)}"
+					.. value
+					.. "{#reset()}/{#color(246, 223, 182)}"
+					.. target
+					.. "{#reset()})"
+			else
+				lines[#lines + 1] = "{#color(113, 126, 103)}"
+					.. display_name
+					.. "{#reset()} ("
+					.. value
+					.. "/{#color(246, 223, 182)}"
+					.. target
+					.. "{#reset()})"
+			end
 		end
 	end
 
 	if #lines > 0 then
 		return "\n" .. table.concat(lines, "\n")
 	end
+
 	return ""
 end
 
 local function _build_description(definition)
-	local desc = AchievementUIHelper.localized_description(definition)
-	local player = Managers.player:local_player_safe(1)
+	if not definition then
+		return ""
+	end
 
-	if player and definition.achievements then
-		local achievement_manager = Managers.achievements
+	local desc = AchievementUIHelper.localized_description(definition) or ""
+	local player_manager = Managers.player
+	local player = player_manager and player_manager:local_player_safe(1)
+	local achievement_manager = Managers.achievements
+
+	if player and achievement_manager and definition.achievements then
 		local child = ""
 		local separator = " | "
 
 		for id, _ in pairs(definition.achievements) do
 			if not achievement_manager:achievement_completed(player, id) then
 				local child_definition = achievement_manager:achievement_definition(id)
-				local child_title = AchievementUIHelper.localized_title(child_definition)
-				child = child .. child_title .. separator
+
+				if child_definition then
+					local child_title = AchievementUIHelper.localized_title(child_definition) or ""
+					child = child .. child_title .. separator
+				end
 			end
 		end
 
@@ -103,22 +116,27 @@ end
 local blueprints = {
 	penance_list_item = {
 		size_function = function(parent, element, ui_renderer)
-			local definition = element.achievement_definition
+			local definition = element and element.achievement_definition
 			local desc_text = _build_description(definition)
-			local text_style = {
-				font_type = "proxima_nova_medium",
-				font_size = list_settings.font_medium,
-				text_color = Color.terminal_text_body_sub_header(nil, true),
-			}
-			local desc_height = TextUtilities.text_height(ui_renderer, desc_text, text_style, {
-				list_settings.desc_size[1],
-				1000,
-			}, true) * 1.2
+			local desc_height = list_settings.desc_size[2]
+
+			if ui_renderer then
+				local text_style = {
+					font_type = "proxima_nova_medium",
+					font_size = list_settings.font_medium,
+					text_color = Color.terminal_text_body_sub_header(nil, true),
+				}
+				local measured_height = TextUtilities.text_height(ui_renderer, desc_text, text_style, {
+					list_settings.desc_size[1],
+					1000,
+				}, true)
+
+				desc_height = measured_height and measured_height * 1.2 or desc_height
+			end
+
 			local total_height = list_settings.title_size[2]
-				+ math.max(
-					(desc_height or list_settings.desc_size[2]) + list_settings.gap * 2,
-					list_settings.desc_size[2]
-				)
+				+ math.max(desc_height + list_settings.gap * 2, list_settings.desc_size[2])
+
 			return { list_settings.item_size[1], total_height }
 		end,
 		pass_template = {
@@ -252,28 +270,49 @@ local blueprints = {
 			},
 		},
 		init = function(parent, widget, config, callback_name, secondary_callback_name, ui_renderer)
-			local player = Managers.player:local_player_safe(1)
-			local content = widget.content
-			local style = widget.style
-			local definition = config.achievement_definition
-			local title = AchievementUIHelper.localized_title(definition)
+			local player_manager = Managers.player
+			local player = player_manager and player_manager:local_player_safe(1)
+			local content = widget and widget.content
+			local style = widget and widget.style
+
+			if not content or not style then
+				return
+			end
+
+			local definition = config and config.achievement_definition
+			local title = definition and AchievementUIHelper.localized_title(definition) or ""
 			local desc = _build_description(definition)
 			local is_completed = false
-			if player and definition.achievements then
+
+			if player and definition and definition.achievements then
 				local achievement_manager = Managers.achievements
-				for id, _ in pairs(definition.achievements) do
-					is_completed = achievement_manager:achievement_completed(player, id)
+
+				if achievement_manager then
+					for id, _ in pairs(definition.achievements) do
+						if achievement_manager:achievement_completed(player, id) then
+							is_completed = true
+
+							break
+						end
+					end
 				end
 			end
 
+			local goal = config and config.goal or 1
+			local progress = config and config.progress or 0
+
 			content.title = title
 			content.desc = desc
+
 			if is_completed then
-				content.progress = _format_progress(config.goal, config.goal)
+				content.progress = _format_progress(goal, goal)
 			else
-				content.progress = _format_progress(config.progress, config.goal)
+				content.progress = _format_progress(progress, goal)
 			end
-			style.icon.material_values.icon = definition.icon
+
+			if style.icon and style.icon.material_values then
+				style.icon.material_values.icon = definition and definition.icon
+			end
 
 			if ui_renderer then
 				local text_style = {
@@ -281,44 +320,51 @@ local blueprints = {
 					font_size = list_settings.font_medium,
 					text_color = Color.terminal_text_body_sub_header(nil, true),
 				}
-				local desc_height = TextUtilities.text_height(ui_renderer, desc, text_style, {
+				local measured_height = TextUtilities.text_height(ui_renderer, desc, text_style, {
 					list_settings.desc_size[1],
 					1000,
-				}, true) * 1.2
+				}, true)
+				local desc_height = measured_height and measured_height * 1.2 or list_settings.desc_size[2]
 				local total_height = list_settings.title_size[2]
-					+ math.max(
-						(desc_height or list_settings.desc_size[2]) + list_settings.gap * 2,
-						list_settings.desc_size[2]
-					)
+					+ math.max(desc_height + list_settings.gap * 2, list_settings.desc_size[2])
 
-				content.size[2] = total_height
+				if content.size then
+					content.size[2] = total_height
+				end
+
 				if style.background and style.background.size then
 					style.background.size[2] = total_height
 				end
+
 				if style.desc and style.desc.size then
-					style.desc.size[2] = desc_height or list_settings.desc_size[2]
+					style.desc.size[2] = desc_height
 				end
 			end
 		end,
 	},
 	sub_penance_list_item = {
 		size_function = function(parent, element, ui_renderer)
-			local definition = element.achievement_definition
+			local definition = element and element.achievement_definition
 			local desc_text = _build_description(definition)
-			local text_style = {
-				font_type = "proxima_nova_medium",
-				font_size = sub_list_settings.font_medium,
-				text_color = Color.terminal_text_body_sub_header(nil, true),
-			}
-			local desc_height = TextUtilities.text_height(ui_renderer, desc_text, text_style, {
-				sub_list_settings.desc_size[1],
-				1000,
-			}, true) * 1.2
+			local desc_height = sub_list_settings.desc_size[2]
+
+			if ui_renderer then
+				local text_style = {
+					font_type = "proxima_nova_medium",
+					font_size = sub_list_settings.font_medium,
+					text_color = Color.terminal_text_body_sub_header(nil, true),
+				}
+				local measured_height = TextUtilities.text_height(ui_renderer, desc_text, text_style, {
+					sub_list_settings.desc_size[1],
+					1000,
+				}, true)
+
+				desc_height = measured_height and measured_height * 1.2 or desc_height
+			end
+
 			local total_height = sub_list_settings.title_size[2]
-				+ math.max(
-					(desc_height or sub_list_settings.desc_size[2]) + sub_list_settings.gap * 2,
-					sub_list_settings.desc_size[2]
-				)
+				+ math.max(desc_height + sub_list_settings.gap * 2, sub_list_settings.desc_size[2])
+
 			return { sub_list_settings.item_size[1], total_height }
 		end,
 		pass_template = {
@@ -452,29 +498,49 @@ local blueprints = {
 			},
 		},
 		init = function(parent, widget, config, callback_name, secondary_callback_name, ui_renderer)
-			local player = Managers.player:local_player_safe(1)
-			local content = widget.content
-			local style = widget.style
-			local definition = config.achievement_definition
-			local title = AchievementUIHelper.localized_title(definition)
-			local desc = _build_description(definition)
+			local player_manager = Managers.player
+			local player = player_manager and player_manager:local_player_safe(1)
+			local content = widget and widget.content
+			local style = widget and widget.style
 
+			if not content or not style then
+				return
+			end
+
+			local definition = config and config.achievement_definition
+			local title = definition and AchievementUIHelper.localized_title(definition) or ""
+			local desc = _build_description(definition)
 			local is_completed = false
-			if player and definition.achievements then
+
+			if player and definition and definition.achievements then
 				local achievement_manager = Managers.achievements
-				for id, _ in pairs(definition.achievements) do
-					is_completed = achievement_manager:achievement_completed(player, id)
+
+				if achievement_manager then
+					for id, _ in pairs(definition.achievements) do
+						if achievement_manager:achievement_completed(player, id) then
+							is_completed = true
+
+							break
+						end
+					end
 				end
 			end
 
+			local goal = config and config.goal or 1
+			local progress = config and config.progress or 0
+
 			content.title = title
 			content.desc = desc
+
 			if is_completed then
-				content.progress = _format_progress(config.goal, config.goal)
+				content.progress = _format_progress(goal, goal)
 			else
-				content.progress = _format_progress(config.progress, config.goal)
+				content.progress = _format_progress(progress, goal)
 			end
-			style.icon.material_values.icon = definition.icon
+
+			if style.icon and style.icon.material_values then
+				style.icon.material_values.icon = definition and definition.icon
+			end
 
 			if ui_renderer then
 				local text_style = {
@@ -482,22 +548,24 @@ local blueprints = {
 					font_size = sub_list_settings.font_medium,
 					text_color = Color.terminal_text_body_sub_header(nil, true),
 				}
-				local desc_height = TextUtilities.text_height(ui_renderer, desc, text_style, {
+				local measured_height = TextUtilities.text_height(ui_renderer, desc, text_style, {
 					sub_list_settings.desc_size[1],
 					1000,
-				}, true) * 1.2
+				}, true)
+				local desc_height = measured_height and measured_height * 1.2 or sub_list_settings.desc_size[2]
 				local total_height = sub_list_settings.title_size[2]
-					+ math.max(
-						(desc_height or sub_list_settings.desc_size[2]) + sub_list_settings.gap * 2,
-						sub_list_settings.desc_size[2]
-					)
+					+ math.max(desc_height + sub_list_settings.gap * 2, sub_list_settings.desc_size[2])
 
-				content.size[2] = total_height
+				if content.size then
+					content.size[2] = total_height
+				end
+
 				if style.background and style.background.size then
 					style.background.size[2] = total_height
 				end
+
 				if style.desc and style.desc.size then
-					style.desc.size[2] = desc_height or sub_list_settings.desc_size[2]
+					style.desc.size[2] = desc_height
 				end
 			end
 		end,

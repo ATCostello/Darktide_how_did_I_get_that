@@ -1,12 +1,10 @@
 local mod = get_mod("how_did_I_get_that")
 local ScrollbarPassTemplates = require("scripts/ui/pass_templates/scrollbar_pass_templates")
 local Settings = mod:io_dofile("how_did_I_get_that/scripts/mods/how_did_I_get_that/how_did_I_get_that_settings")
-local UIFontSettings = require("scripts/managers/ui/ui_font_settings")
 
 local grid_settings = Settings.grid
-local list_settings = Settings.list_item
-local grid_margin = grid_settings.grid_margin
 local grid_size = grid_settings.grid_size
+local grid_margin = grid_settings.grid_margin
 local grid_mask_size = grid_settings.grid_mask_size
 
 local penance_grid_settings = {
