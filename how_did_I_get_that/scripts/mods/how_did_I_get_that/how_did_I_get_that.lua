@@ -3,6 +3,10 @@
     Author: Alfthebigheaded
 ]]
 local mod = get_mod("how_did_I_get_that")
+
+local hold_packages = mod:io_dofile("how_did_I_get_that/scripts/mods/how_did_I_get_that/utils/package_hold")
+hold_packages()
+
 local ViewElementGrid = require("scripts/ui/view_elements/view_element_grid/view_element_grid")
 local Blueprints = mod:io_dofile("how_did_I_get_that/scripts/mods/how_did_I_get_that/how_did_I_get_that_blueprints")
 local Definitions = mod:io_dofile("how_did_I_get_that/scripts/mods/how_did_I_get_that/how_did_I_get_that_definitions")
