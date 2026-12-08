@@ -935,6 +935,8 @@ mod.fetch_unknown_item_source_text = function(self, selected_item, source)
 		return
 	end
 
+	--Clipboard.put(item_name)
+
 	local obtained_desc = string.upper(Localize("loc_item_source_obtained_title"))
 	local name = item_name:lower()
 	local widgets = self._side_panel_widgets
@@ -1066,6 +1068,19 @@ mod.fetch_unknown_item_source_text = function(self, selected_item, source)
 				"content/items/2d/portrait_frames/class_broker_carnival_01",
 				"content/items/2d/portrait_frames/class_broker_steel_01",
 				"content/items/2d/portrait_frames/class_broker_water_01",
+				"content/items/characters/player/human/gear_head/dauntless_headgear_01_var_01",
+				"content/items/characters/player/human/gear_head/dauntless_headgear_01_var_02",
+				"content/items/characters/player/human/gear_head/dauntless_headgear_01_var_03",
+				"content/items/characters/player/human/gear_head/dauntless_headgear_01_var_04",
+				"content/items/characters/player/human/gear_upperbody/dauntless_upperbody_a_var_01",
+				"content/items/characters/player/human/gear_upperbody/dauntless_upperbody_a_var_02",
+				"content/items/characters/player/human/gear_upperbody/dauntless_upperbody_a_var_03",
+				"content/items/characters/player/human/gear_upperbody/dauntless_upperbody_a_var_04",
+				"content/items/characters/player/human/gear_lowerbody/dauntless_lowerbody_a_var_01",
+				"content/items/characters/player/human/gear_lowerbody/dauntless_lowerbody_a_var_02",
+				"content/items/characters/player/human/gear_lowerbody/dauntless_lowerbody_a_var_03",
+				"content/items/characters/player/human/gear_lowerbody/dauntless_lowerbody_a_var_04",
+				"content/items/animations/end_of_round/end_of_round_dauntless_002",
 			},
 		},
 		{ -- Pre-order
@@ -1293,6 +1308,15 @@ mod.fetch_unknown_item_source_text = function(self, selected_item, source)
 
 		if found then
 			break
+		end
+	end
+
+	if not found and selected_item.__master_item and selected_item.__master_item.is_starting_gear == true then
+		for i = 1, #special_sources do
+			if special_sources[i].desc_key == "default_item" then
+				found = special_sources[i]
+				break
+			end
 		end
 	end
 
